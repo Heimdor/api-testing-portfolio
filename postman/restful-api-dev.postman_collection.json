@@ -1,0 +1,438 @@
+{
+  "info": {
+    "name": "Objects API — restful-api.dev",
+    "description": "Коллекция для тестирования REST API объектов.\n\nПорядок запросов образует сквозной сценарий: список → создание → чтение → обновление → удаление → проверка удаления. Идентификатор созданного объекта передаётся между запросами через переменную окружения `objectId`.\n\nАвтор: Oleg (Heimdor)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "https://api.restful-api.dev" }
+  ],
+  "item": [
+    {
+      "name": "01. GET /objects — список объектов",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Статус ответа 200', function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "",
+              "pm.test('Content-Type — application/json', function () {",
+              "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json');",
+              "});",
+              "",
+              "pm.test('Время ответа меньше 2000 мс', function () {",
+              "    pm.expect(pm.response.responseTime).to.be.below(2000);",
+              "});",
+              "",
+              "pm.test('Тело ответа — непустой массив', function () {",
+              "    const body = pm.response.json();",
+              "    pm.expect(body).to.be.an('array');",
+              "    pm.expect(body.length).to.be.above(0);",
+              "});",
+              "",
+              "pm.test('У каждого объекта есть непустые id и name', function () {",
+              "    pm.response.json().forEach(function (item) {",
+              "        pm.expect(item).to.have.property('id');",
+              "        pm.expect(item).to.have.property('name');",
+              "        pm.expect(item.id).to.not.be.empty;",
+              "    });",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Accept", "value": "application/json" }],
+        "url": { "raw": "{{baseUrl}}/objects", "host": ["{{baseUrl}}"], "path": ["objects"] }
+      }
+    },
+    {
+      "name": "02. POST /objects — создание объекта",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// Уникальное имя, чтобы параллельные прогоны не конфликтовали",
+              "pm.environment.set('objectName', 'Newman Object ' + Date.now());"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Статус ответа 200', function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "",
+              "const body = pm.response.json();",
+              "",
+              "pm.test('Присвоен непустой id', function () {",
+              "    pm.expect(body.id).to.be.a('string').and.to.not.be.empty;",
+              "});",
+              "",
+              "pm.test('Имя совпадает с отправленным', function () {",
+              "    pm.expect(body.name).to.eql(pm.environment.get('objectName'));",
+              "});",
+              "",
+              "pm.test('Вложенные данные сохранены без изменений', function () {",
+              "    pm.expect(body.data.year).to.eql(2025);",
+              "    pm.expect(body.data.price).to.eql(1499.99);",
+              "});",
+              "",
+              "pm.test('Проставлена метка времени createdAt', function () {",
+              "    pm.expect(body).to.have.property('createdAt');",
+              "});",
+              "",
+              "// Передаём id в следующие запросы сценария",
+              "pm.environment.set('objectId', body.id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"{{objectName}}\",\n  \"data\": {\n    \"year\": 2025,\n    \"price\": 1499.99,\n    \"CPU model\": \"Apple M4\",\n    \"Hard disk size\": \"1 TB\"\n  }\n}"
+        },
+        "url": { "raw": "{{baseUrl}}/objects", "host": ["{{baseUrl}}"], "path": ["objects"] }
+      }
+    },
+    {
+      "name": "03. GET /objects/{id} — чтение созданного объекта",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Статус ответа 200', function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "",
+              "const body = pm.response.json();",
+              "",
+              "pm.test('Возвращён именно запрошенный объект', function () {",
+              "    pm.expect(body.id).to.eql(pm.environment.get('objectId'));",
+              "});",
+              "",
+              "pm.test('Данные совпадают с отправленными при создании', function () {",
+              "    pm.expect(body.name).to.eql(pm.environment.get('objectName'));",
+              "    pm.expect(body.data.price).to.eql(1499.99);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Accept", "value": "application/json" }],
+        "url": {
+          "raw": "{{baseUrl}}/objects/{{objectId}}",
+          "host": ["{{baseUrl}}"],
+          "path": ["objects", "{{objectId}}"]
+        }
+      }
+    },
+    {
+      "name": "04. PUT /objects/{id} — полное обновление",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Статус ответа 200', function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "",
+              "const body = pm.response.json();",
+              "",
+              "pm.test('Имя обновлено', function () {",
+              "    pm.expect(body.name).to.eql('Newman Object — updated');",
+              "});",
+              "",
+              "pm.test('Цена обновлена', function () {",
+              "    pm.expect(body.data.price).to.eql(1899.5);",
+              "});",
+              "",
+              "pm.test('Проставлена метка времени updatedAt', function () {",
+              "    pm.expect(body).to.have.property('updatedAt');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Newman Object — updated\",\n  \"data\": {\n    \"year\": 2026,\n    \"price\": 1899.5\n  }\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/objects/{{objectId}}",
+          "host": ["{{baseUrl}}"],
+          "path": ["objects", "{{objectId}}"]
+        }
+      }
+    },
+    {
+      "name": "05. PATCH /objects/{id} — частичное обновление",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Статус ответа 200', function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "",
+              "const body = pm.response.json();",
+              "",
+              "pm.test('Переданное поле обновлено', function () {",
+              "    pm.expect(body.name).to.eql('Newman Object — patched');",
+              "});",
+              "",
+              "pm.test('Непереданные поля не затёрты — ключевое отличие PATCH от PUT', function () {",
+              "    pm.expect(body.data.price).to.eql(1899.5);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"name\": \"Newman Object — patched\"\n}" },
+        "url": {
+          "raw": "{{baseUrl}}/objects/{{objectId}}",
+          "host": ["{{baseUrl}}"],
+          "path": ["objects", "{{objectId}}"]
+        }
+      }
+    },
+    {
+      "name": "06. DELETE /objects/{id} — удаление",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Статус ответа 200', function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "",
+              "pm.test('В ответе подтверждение удаления', function () {",
+              "    pm.expect(pm.response.json().message).to.include('has been deleted');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/objects/{{objectId}}",
+          "host": ["{{baseUrl}}"],
+          "path": ["objects", "{{objectId}}"]
+        }
+      }
+    },
+    {
+      "name": "07. GET /objects/{id} — проверка, что объект удалён",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Удалённый объект возвращает 404', function () {",
+              "    pm.response.to.have.status(404);",
+              "});",
+              "",
+              "pm.test('В теле ответа есть описание ошибки', function () {",
+              "    pm.expect(pm.response.json().error).to.include('was not found');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Accept", "value": "application/json" }],
+        "url": {
+          "raw": "{{baseUrl}}/objects/{{objectId}}",
+          "host": ["{{baseUrl}}"],
+          "path": ["objects", "{{objectId}}"]
+        }
+      }
+    },
+    {
+      "name": "08. GET /objects/{id} — несуществующий идентификатор",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Статус ответа 404', function () {",
+              "    pm.response.to.have.status(404);",
+              "});",
+              "",
+              "pm.test('Тело ответа содержит поле error', function () {",
+              "    pm.expect(pm.response.json()).to.have.property('error');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Accept", "value": "application/json" }],
+        "url": {
+          "raw": "{{baseUrl}}/objects/ff0000000000000000000000deadbeef",
+          "host": ["{{baseUrl}}"],
+          "path": ["objects", "ff0000000000000000000000deadbeef"]
+        }
+      }
+    },
+    {
+      "name": "09. POST /objects — некорректный JSON",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Статус ответа 400', function () {",
+              "    pm.response.to.have.status(400);",
+              "});",
+              "",
+              "pm.test('Сервер сообщает о некорректном теле запроса', function () {",
+              "    pm.expect(pm.response.json().error).to.eql('Invalid request body');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{ это не JSON }" },
+        "url": { "raw": "{{baseUrl}}/objects", "host": ["{{baseUrl}}"], "path": ["objects"] }
+      }
+    },
+    {
+      "name": "10. POST /objects — граница длины name: 255 символов",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": ["pm.environment.set('name255', 'A'.repeat(255));"]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('255 символов принимается — верхняя граница', function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "",
+              "pm.test('Имя сохранено целиком, без обрезки', function () {",
+              "    pm.expect(pm.response.json().name.length).to.eql(255);",
+              "});",
+              "",
+              "// Удаляем созданный объект, чтобы не засорять публичный стенд",
+              "pm.environment.set('cleanupId', pm.response.json().id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"name\": \"{{name255}}\"\n}" },
+        "url": { "raw": "{{baseUrl}}/objects", "host": ["{{baseUrl}}"], "path": ["objects"] }
+      }
+    },
+    {
+      "name": "11. POST /objects — граница длины name: 256 символов (BUG-API-005)",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": ["pm.environment.set('name256', 'A'.repeat(256));"]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// Подтверждённый дефект BUG-API-005: при 256 символах сервер отвечает 500.",
+              "// Ожидается 400 Bad Request — ошибка БД не должна протекать наружу как 5xx.",
+              "// Проверка зафиксирована как известное падение: она станет зелёной после исправления.",
+              "",
+              "pm.test('[BUG-API-005] Превышение длины не должно давать 5xx', function () {",
+              "    pm.expect(pm.response.code).to.not.be.oneOf([500, 502, 503]);",
+              "});",
+              "",
+              "pm.test('Фактическое поведение зафиксировано: сервер отвечает 500', function () {",
+              "    pm.expect(pm.response.code).to.eql(500);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"name\": \"{{name256}}\"\n}" },
+        "url": { "raw": "{{baseUrl}}/objects", "host": ["{{baseUrl}}"], "path": ["objects"] }
+      }
+    },
+    {
+      "name": "12. DELETE — очистка тестовых данных",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Тестовые данные удалены со стенда', function () {",
+              "    pm.response.to.have.status(200);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/objects/{{cleanupId}}",
+          "host": ["{{baseUrl}}"],
+          "path": ["objects", "{{cleanupId}}"]
+        }
+      }
+    }
+  ]
+}

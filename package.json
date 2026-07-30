@@ -1,0 +1,21 @@
+{
+  "name": "api-testing-portfolio",
+  "version": "1.0.0",
+  "description": "REST API testing portfolio: Playwright API tests + Postman/Newman collection",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "test": "playwright test",
+    "test:crud": "playwright test tests/objects-crud.spec.js",
+    "test:negative": "playwright test tests/objects-negative.spec.js",
+    "test:report": "playwright show-report",
+    "newman": "newman run postman/restful-api-dev.postman_collection.json -e postman/restful-api-dev.postman_environment.json --reporters cli,json --reporter-json-export newman-report.json"
+  },
+  "keywords": ["qa", "api-testing", "playwright", "postman", "newman", "rest"],
+  "author": "Oleg (Heimdor)",
+  "license": "MIT",
+  "devDependencies": {
+    "@playwright/test": "^1.49.0",
+    "newman": "^6.2.1"
+  }
+}
